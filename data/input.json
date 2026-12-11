@@ -1,0 +1,8 @@
+[
+  {"title": "Bohemian Rhapsody", "genre": "Rock", "duration": 354, "bpm": 72},
+  {"title": "Play Date", "genre": "Pop", "duration": 179, "bpm": 123},
+  {"title": "Animal I Have Become", "genre": "Rock", "duration": 231, "bpm": 122},
+  {"title": "Never Too Late", "genre": "Rock", "duration": 209, "bpm": 75},
+  {"title": "Numb", "genre": "Rock", "duration": 185, "bpm": 110},
+  {"title": "Poker Face", "genre": "Pop", "duration": 237, "bpm": 119}
+]
