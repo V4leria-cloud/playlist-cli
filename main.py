@@ -1,4 +1,4 @@
-"""CLI-утилита для фильтрации и анализа музыкальных плейлистов."""
+"""CLI-утилита для фильтрации и анализа музыкальных плейлистов. Связь терминала и пакета playlistcli"""
 
 import argparse
 import json
@@ -101,8 +101,9 @@ def save_data(file_path: Path, data: List[Track]) -> int:
     write_log("INFO", f"Результат сохранён в файл: {file_path} (записей: {len(data)})")
     return 0
 
+"""Сборка фильтров, 4 функции отвечающие за обработку треков"""
 def build_filters(args: argparse.Namespace) -> List[TrackFilter]:
-    """Собирает список функций-фильтров на основе аргументов CLI."""
+    """Собирает список функций-фильтров на основе аргументов CLI, вызов нужных фабрик и сборка их в список"""
     filters: List[TrackFilter] = []
     if args.genre is not None:
         filters.append(create_genre_filter(args.genre))
@@ -131,7 +132,7 @@ def mode_process(data: List[Track], args: argparse.Namespace) -> List[Track]:
     return result
 
 def mode_analyze(data: List[Track], args: argparse.Namespace) -> List[Track]:
-    """Режим analyze: применяет фильтры через класс Playlist и выводит историю."""
+    """Режим analyze: применяет фильтры через класс Playlist к его объектам и выводит историю."""
     playlist = Playlist(data)
     filters = build_filters(args)
     if not filters:
@@ -172,6 +173,7 @@ def mode_stats(data: List[Track]) -> None:
 
 def parse_args() -> argparse.Namespace:
     """Настраивает и разбирает аргументы командной строки."""
+    """Настройка модуля argparse, чтобы программа понимала флаги из терминала"""
     parser = argparse.ArgumentParser(
         prog="playlist-cli",
         description="CLI-утилита для фильтрации и анализа музыкальной библиотеки.",
@@ -230,18 +232,19 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 def main() -> int:
-    """Точка входа CLI-приложения."""
+    """Точка входа CLI-приложения, связывает все шаги в единый сценарий."""
+    """Разбор аргументов через parse_args()"""
     args = parse_args()
     write_log("INFO", f"Запуск playlist-cli v{__version__} с аргументами: {vars(args)}")
 
     input_path = Path(args.input)
     output_path = Path(args.output)
-
+    """Чтение входного файла."""
     data, load_code = load_data(input_path)
     if load_code != 0:
         write_log("INFO", f"Завершение работы с кодом {load_code}")
         return load_code
-
+    """Запуск нужного режима (stats, analyze или process)"""
     if args.mode == "stats":
         mode_stats(data)
         write_log("INFO", "Завершение работы с кодом 0")
@@ -251,7 +254,7 @@ def main() -> int:
         processed = mode_analyze(data, args)
     else:
         processed = mode_process(data, args)
-
+    """Сохранение результата (stats выводит статистику на экран)"""
     save_code = save_data(output_path, processed)
     write_log("INFO", f"Завершение работы с кодом {save_code}")
     return save_code
