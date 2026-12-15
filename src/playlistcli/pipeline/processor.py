@@ -1,33 +1,32 @@
-"""Конвейер последовательной обработки треков."""
+"""Конвейер последовательной обработки музыкальных треков."""
 
+import logging
 from typing import Any, Callable, Dict, Iterator, List
 
 Track = Dict[str, Any]
 TrackFilter = Callable[[List[Track]], List[Track]]
 
+logger = logging.getLogger("playlistcli.pipeline")
+
 class MusicPipeline:
-    """Последовательно применяет список фильтров к трекам."""
+    """Последовательно применяет список фильтров к списку треков."""
 
     def __init__(self, filters: List[TrackFilter]) -> None:
-        self._filters: List[TrackFilter] = list(filters)
+        self._filters = list(filters)
 
-    def process(self, tracks: List[Track], verbose: bool = True) -> List[Track]:
-        """Применяет все фильтры по очереди и при verbose=True логирует шаги."""
+    def process(self, tracks: List[Track], verbose: bool = False) -> List[Track]:
+        """Применяет все фильтры слева направо и логирует каждый шаг."""
+        del verbose
         current = list(tracks)
-        for step, filter_func in enumerate(self._filters, start=1):
-            current = filter_func(current)
-            if verbose:
-                titles = [t.get("title", "Без названия") for t in current]
-                print(
-                    f"[Шаг {step}] Фильтр '{filter_func.__name__}' -> "
-                    f"осталось треков ({len(current)}): {titles}"
-                )
+        for filt in self._filters:
+            name = getattr(filt, "__name__", str(filt))
+            current = filt(current)
+            logger.debug("[%s] осталось треков: %d", name, len(current))
+        logger.debug("[FINAL] Итоговый результат: %d треков", len(current))
         return current
 
     def __len__(self) -> int:
-        """Возвращает количество фильтров в конвейере."""
         return len(self._filters)
 
     def __iter__(self) -> Iterator[TrackFilter]:
-        """Возвращает итератор по функциям-фильтрам."""
         return iter(self._filters)

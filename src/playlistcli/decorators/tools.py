@@ -1,46 +1,62 @@
-"""Декораторы для логирования, подсчёта вызовов и повтора при ошибках."""
+"""Декораторы для логирования, подсчёта вызовов и повторных попыток."""
 
 import functools
-from typing import Any, Callable, Optional, TypeVar
+import logging
+from typing import Any, Callable, Optional
 
-F = TypeVar("F", bound=Callable[..., Any])
+logger = logging.getLogger("playlistcli.decorators")
 
-def log_calls(func: F) -> F:
-    """Выводит в консоль имя функции, аргументы и результат её вызова."""
+def log_calls(func: Callable) -> Callable:
+    """Логирует вызов функции и её результат на уровне DEBUG."""
+
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        args_list = [repr(a) for a in args]
-        kwargs_list = [f"{k}={v!r}" for k, v in kwargs.items()]
-        all_args = ", ".join(args_list + kwargs_list)
-        print(f"[LOG] Вызов '{func.__name__}' с аргументами ({all_args})")
         result = func(*args, **kwargs)
-        print(f"[LOG] Результат: {result!r}")
+        logger.debug(
+            "[LOG] %s(args=%s, kwargs=%s) -> %s",
+            func.__name__,
+            args,
+            kwargs,
+            result,
+        )
         return result
-    return wrapper  # type: ignore[return-value]
 
-def count_calls(func: F) -> F:
-    """Считает количество вызовов декорированной функции в атрибуте call_count."""
+    return wrapper
+
+def count_calls(func: Callable) -> Callable:
+    """Считает количество вызовов декорируемой функции."""
+
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        wrapper.call_count += 1  # type: ignore[attr-defined]
+        wrapper.call_count += 1
         return func(*args, **kwargs)
-    wrapper.call_count = 0  # type: ignore[attr-defined]
-    return wrapper  # type: ignore[return-value]
 
-def retry(times: int = 3) -> Callable[[F], F]:
+    wrapper.call_count = 0
+    return wrapper
+
+def retry(times: int = 3) -> Callable:
     """Повторяет вызов функции до times раз при возникновении исключения."""
-    def decorator(func: F) -> F:
+
+    def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             last_exception: Optional[Exception] = None
-            for attempt in range(1, times + 1):
+            for attempt in range(times):
                 try:
                     return func(*args, **kwargs)
-                except Exception as e:
-                    last_exception = e
-                    print(f"[RETRY] Попытка {attempt}/{times} для '{func.__name__}' не удалась: {e}")
+                except Exception as exc:
+                    last_exception = exc
+                    logger.warning(
+                        "[RETRY] Попытка %d/%d для %s не удалась: %s",
+                        attempt + 1,
+                        times,
+                        func.__name__,
+                        exc,
+                    )
             if last_exception is not None:
                 raise last_exception
             return None
-        return wrapper  # type: ignore[return-value]
+
+        return wrapper
+
     return decorator
