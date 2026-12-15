@@ -11,3 +11,5 @@ data/output.json
 data/app.log
 data/empty.json
 data/broken.json
+*.prof
+*.out
