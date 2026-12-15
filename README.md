@@ -181,3 +181,122 @@ OK
 * **Автор:** Попова Валерия
 * **Группа:** ИТ-7
 * **Репозиторий GitHub:** https://github.com/V4leria-cloud/playlist-cli
+
+## Лабораторная работа №11: Логирование, отладка и профилирование
+
+### Этап 1. Структурированное логирование
+- Добавлен модуль `src/playlistcli/logger.py` с функцией `setup_logging(log_file, verbose=False)` на базе стандартного модуля `logging` (корневой логгер `playlistcli`, очистка повторных обработчиков `logger.handlers.clear()`).
+- Настроены два обработчика с общим форматтером `[%(asctime)s] [%(levelname)s] %(message)s` (`%Y-%m-%d %H:%M:%S`):
+  - консольный `StreamHandler` (уровень `DEBUG` при `-v`/`--verbose`, иначе `INFO`);
+  - файловый `FileHandler` для `data/app.log` (режим `"a"`, кодировка `utf-8`, уровень `DEBUG`).
+- Вызовы `print()` и старая функция `write_log()` заменены на `logger.debug()`, `logger.info()`, `logger.warning()` и `logger.error()` в `main.py`, `src/playlistcli/decorators/tools.py` и `src/playlistcli/pipeline/processor.py`.
+
+### Этап 2. Отладка скрипта варианта `Closure_5` (`bag_dlya_closure_5.py`)
+Проверка выполнена через точки останова (breakpoints) в отладчике VS Code (`F5`, `F10`, `F11`):
+
+| № | Строка кода | Как проявляется | Как нашел (отладчик) | Как исправил |
+| --- | --- | --- | --- | --- |
+| 1 | строка 31, `create_genre_filter`: `return [t for t in tracks if t.get('genre', '') != genre]` | Возвращались все треки, кроме заданного жанра (`3` вместо `2`) | Точка останова на строке 31: в Variables видно сравнение `!= genre` | Заменено `!=` на `==` |
+| 2 | строка 39, `create_duration_filter`: `return [t for t in tracks if t.get('length', 0) <= max_seconds]` | Проходили все `5` треков вместо `2` при `<= 200` | Точка останова на строке 39: `t.get('length', 0)` давал `0`, так как в словаре ключ `'duration'` | Заменён ключ `'length'` на `'duration'` |
+| 3 | строка 47, `create_bpm_filter`: `return [t for t in tracks if min_bpm < t.get('bpm', 0) < max_bpm]` | Терялись граничные значения `60` и `128` (`3` трека вместо `5` в тестовом наборе) | Точка останова на строке 47: при границах `60` и `128` строгое `<` давало `False` | Заменены `<` на `<=` (`min_bpm <= t.get('bpm', 0) <= max_bpm`) |
+| 4 | строка 55, `create_pipeline`: `selected = [filters[0], filters[-1]]` | Пропускался средний фильтр из списка | Точка останова на строке 55: в переменной `selected` оказались только `2` фильтра из `3` | Убрана срезка `selected`, цикл идёт по всем `for f in filters:` |
+| 5 | строка 113, `Playlist.__init__`: `def __init__(self, tracks, history=[])` | Общая история операций у `playlist1` и `playlist2` | Точка останова на строке 113: у `playlist1._history` и `playlist2._history` общий список | Заменено на `history: Optional[List[str]] = None` с созданием нового списка |
+| 6 | строка 123, `Playlist.__len__`: `return sum(t.get('duration', 0) for t in self._tracks)` | Возвращалась суммарная длительность (`1120`) вместо числа треков (`5`) | Точка останова на строке 123: суммировалось поле `'duration'` вместо длины списка | Заменено на `return len(self._tracks)` |
+| 7 | строка 160, `MusicPipeline.process`: `return [t.get('title', '?') for t in current]` | Возвращался список названий (`str`) вместо словарей треков (`dict`) | Точка останова на строке 160: в `current` лежали словари, а возвращались строки | Заменено на `return current` |
+
+
+### Этап 3. Профилирование (`cProfile` и `timeit`)
+
+#### 3.1. Профилирование через `cProfile` (выполнено, результаты приложены)
+Команды запуска (Linux; на Windows используется `python` вместо `python3`):
+```bash
+python3 -m cProfile -o profile.prof main.py -i data/input.json -o data/output.json --mode process --genre Rock --max-seconds 240
+python3 -c "import pstats; s = pstats.Stats('profile.prof'); s.sort_stats('tottime').print_stats(5)"
+```
+Приложенный результат: `20701 function calls (20151 primitive calls) in 0.557 seconds`. Основное время заняли служебные операции запуска интерпретатора, импорта модулей и вывода в поток консоли/файла, тогда как сама фильтрация 6 треков из `data/input.json` занимает доли миллисекунды.
+
+#### 3.2. Профилирование через `timeit` (выполнено, результаты приложены)
+Команда точечного замера функции `MusicPipeline.process` с 3 фильтрами на синтетическом списке из `1000` треков (`200` прогонов без учёта старта Python):
+```bash
+python3 -c "import timeit, sys; sys.path.insert(0, 'src'); from playlistcli.factories import create_genre_filter, create_duration_filter, create_bpm_filter; from playlistcli.pipeline import MusicPipeline; tracks = [{'title': f'T{i}', 'genre': 'Rock' if i % 2 == 0 else 'Pop', 'duration': 180 + i % 90, 'bpm': 80 + i % 60} for i in range(1000)]; pipe = MusicPipeline([create_genre_filter('Rock'), create_duration_filter(240), create_bpm_filter(90, 130)]); print(round(timeit.timeit(lambda: pipe.process(tracks), number=200), 4), 'sec')"
+```
+Приложенный результат: `0.0713 sec` за `200` прогонов (около `0.36` мс на один полный проход по `1000` трекам).
+
+#### 3.3. Отчёт о профилировании с рекомендациями
+
+##### 1. Топ-5 функций по времени выполнения (`tottime`, из `cProfile`)
+1. `nt.get_terminal_size` — опрос размера окна терминала при инициализации `StreamHandler` и `argparse`.
+2. `_imp.create_dynamic` — загрузка динамических расширений стандартной библиотеки при запуске Python.
+3. `builtins.exec` — выполнение байткода импортируемых модулей.
+4. `write` (потоки консоли и файла) — запись отформатированных строк журнала.
+5. Служебные операции файлового ввода-вывода при чтении модулей и JSON.
+
+##### 2. Сравнение времени выполнения разных режимов (`process`, `analyze`, `stats`)
+Среднее время одного полного запуска CLI (`timeit`, `5` прогонов на `data/input.json`):
+
+| Режим | Среднее время запуска | Что выполняется |
+| --- | --- | --- |
+| `process` | `0.3931 sec` | Прогон треков через `MusicPipeline` и запись `data/output.json` |
+| `analyze` | `0.3892 sec` | Применение фильтров через `Playlist`, вывод истории операций и запись `data/output.json` |
+| `stats` | `0.3811 sec` | Расчёт сводной статистики без записи выходного файла |
+
+Команда замера (Linux):
+```bash
+python3 -c "import timeit, subprocess, sys; [print(m, round(timeit.timeit(lambda mode=m: subprocess.run([sys.executable, 'main.py', '-i', 'data/input.json', '-o', 'data/output.json', '--mode', mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), number=5) / 5, 4), 'sec') for m in ('process', 'analyze', 'stats')]"
+```
+
+##### 3. Рекомендации по оптимизации
+- На больших объёмах данных (десятки тысяч треков) выгоднее объединять условия фильтрации в один проход или генератор вместо создания нового промежуточного списка на каждом шаге конвейера `MusicPipeline`.
+- В часто вызываемых участках предпочтительнее ленивое форматирование `logger.debug("...", arg)` вместо f-строк, чтобы не собирать текст отладочных сообщений при выключенном флаге `-v`.
+
+
+### Команды для запуска (Linux)
+
+```bash
+# 1. Проверка, что в src/ не осталось print(
+grep -rn "print(" src/
+
+# 2. Справка CLI и запуск всех режимов (без -v и с -v)
+python3 main.py --help
+python3 main.py -i data/input.json -o data/output.json --mode process --genre Rock --max-seconds 240
+python3 main.py -i data/input.json -o data/output.json --mode process --genre Rock --max-seconds 240 -v
+python3 main.py -i data/input.json --mode analyze --bpm-range 100 130
+python3 main.py -i data/input.json --mode analyze --bpm-range 100 130 -v
+python3 main.py -i data/input.json --mode stats
+python3 main.py -i data/input.json --mode stats -v
+
+# 3. Модульные тесты и исправленный скрипт Closure_5 (Linux)
+python3 -m unittest discover tests -v
+python3 bag_dlya_closure_5.py
+
+# 3. Модульные тесты и исправленный скрипт Closure_5 (Windows)
+python -m unittest discover tests -v
+python bag_dlya_closure_5.py
+
+# 4. Проверка кодов возврата (1, 1, 0, 3, 2) и журнала data/app.log (Linux)
+python3 main.py -i data/missing.json; echo "Код: $?"
+python3 main.py -i data/; echo "Код: $?"
+: > data/empty.json && python3 main.py -i data/empty.json; echo "Код: $?"
+printf "{ broken json\n" > data/broken.json && python3 main.py -i data/broken.json; echo "Код: $?"
+python3 main.py -i data/input.json -o /root/out.json; echo "Код: $?"
+tail -n 15 data/app.log
+grep -E "\[(ERROR|WARNING|DEBUG|INFO)\]" data/app.log | tail -n 15
+
+# 4. Проверка кодов возврата (1, 1, 0, 3, 2) и журнала data/app.log (Windows)
+python main.py -i data/missing.json; Write-Host "Код: $LASTEXITCODE"
+python main.py -i data/; Write-Host "Код: $LASTEXITCODE"
+Set-Content -Path data/empty.json -Value "" -NoNewline; python main.py -i data/empty.json; Write-Host "Код: $LASTEXITCODE"
+Set-Content -Path data/broken.json -Value "{ broken json" -Encoding utf8; python main.py -i data/broken.json; Write-Host "Код: $LASTEXITCODE"
+python main.py -i data/input.json -o Z:\nonexistent\out.json; Write-Host "Код: $LASTEXITCODE"
+Get-Content data/app.log -Tail 15
+
+# 5. Профилирование 3.1 (cProfile + pstats)
+python3 -m cProfile -o profile.prof main.py -i data/input.json -o data/output.json --mode process --genre Rock --max-seconds 240
+python3 -c "import pstats; s = pstats.Stats('profile.prof'); s.sort_stats('tottime').print_stats(5)"
+
+# 6. Профилирование 3.2 (timeit на 1000 треков, 200 прогонов)
+python3 -c "import timeit, sys; sys.path.insert(0, 'src'); from playlistcli.factories import create_genre_filter, create_duration_filter, create_bpm_filter; from playlistcli.pipeline import MusicPipeline; tracks = [{'title': f'T{i}', 'genre': 'Rock' if i % 2 == 0 else 'Pop', 'duration': 180 + i % 90, 'bpm': 80 + i % 60} for i in range(1000)]; pipe = MusicPipeline([create_genre_filter('Rock'), create_duration_filter(240), create_bpm_filter(90, 130)]); print(round(timeit.timeit(lambda: pipe.process(tracks), number=200), 4), 'sec')"
+
+# 7. История коммитов и веток Git
+git log --graph --oneline --all
+```
