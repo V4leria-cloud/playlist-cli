@@ -185,11 +185,36 @@ OK
 ## Лабораторная работа №11: Логирование, отладка и профилирование
 
 ### Этап 1. Структурированное логирование
+### Логирование
 - Добавлен модуль `src/playlistcli/logger.py` с функцией `setup_logging(log_file, verbose=False)` на базе стандартного модуля `logging` (корневой логгер `playlistcli`, очистка повторных обработчиков `logger.handlers.clear()`).
-- Настроены два обработчика с общим форматтером `[%(asctime)s] [%(levelname)s] %(message)s` (`%Y-%m-%d %H:%M:%S`):
-  - консольный `StreamHandler` (уровень `DEBUG` при `-v`/`--verbose`, иначе `INFO`);
-  - файловый `FileHandler` для `data/app.log` (режим `"a"`, кодировка `utf-8`, уровень `DEBUG`).
-- Вызовы `print()` и старая функция `write_log()` заменены на `logger.debug()`, `logger.info()`, `logger.warning()` и `logger.error()` в `main.py`, `src/playlistcli/decorators/tools.py` и `src/playlistcli/pipeline/processor.py`.
+- Настроены два обработчика с единым форматтером `[%(asctime)s] [%(levelname)s] %(message)s` (`%Y-%m-%d %H:%M:%S`):
+  - консольный `StreamHandler` — по умолчанию выводит уровень `INFO` и выше, а при передаче флага `-v`/`--verbose` переключается на `DEBUG`;
+  - файловый `FileHandler` — пишет в `data/app.log` (режим дозаписи `"a"`, кодировка `utf-8`, уровень `DEBUG` независимо от `-v`).
+- Используемые уровни логирования:
+  - `DEBUG` — параметры запуска, добавленные фильтры, промежуточные шаги внутри `MusicPipeline.process()` и `mode_analyze()`, вызовы в `@log_calls`;
+  - `INFO` — число загруженных и сохранённых треков, итоги режимов `analyze` и `stats`;
+  - `WARNING` — пустой входной файл, запуск без фильтров, пустой плейлист в `stats`, повторные попытки в `@retry`;
+  - `ERROR` — отсутствие файла, передача директории вместо файла, ошибки прав доступа и некорректный JSON.
+- Вызовы `print()` и старая функция `write_log()` заменены на логгер в `main.py`, `src/playlistcli/decorators/tools.py` и `src/playlistcli/pipeline/processor.py`. Файл `data/app.log` исключён из Git через `.gitignore`.
+
+### Отладка
+
+#### Как запускать отладчик в VS Code
+1. Открыть файл `bag_dlya_closure_5.py` в VS Code.
+2. Поставить точки останова (breakpoints) кликом слева от нужных номеров строк (`31`, `39`, `47`, `55`, `113`, `123`, `160`) — появятся красные маркеры.
+3. Нажать `F5` (или `Run -> Start Debugging`), выбрать `Python Debugger` -> `Python File`.
+4. На каждой остановке проверять значения локальных переменных в панели `Variables -> Locals`.
+5. Управлять выполнением клавишами `F10` (Step Over — выполнить текущую строку), `F11` (Step Into — войти внутрь функции), `F5` (Continue — перейти к следующей точке останова) и `Shift + F5` (Stop — завершить сессию).
+
+### Профилирование
+
+#### Команды для `cProfile` и `timeit` (Linux; на Windows используется `python`)
+- `cProfile` + `pstats`:
+  - `python3 -m cProfile -o profile.prof main.py -i data/input.json -o data/output.json --mode process --genre Rock --max-seconds 240`
+  - `python3 -c "import pstats; s = pstats.Stats('profile.prof'); s.sort_stats('tottime').print_stats(5)"`
+- `timeit` (`1000` треков, `200` прогонов `MusicPipeline.process`):
+  - `python3 -c "import timeit, sys; sys.path.insert(0, 'src'); from playlistcli.factories import create_genre_filter, create_duration_filter, create_bpm_filter; from playlistcli.pipeline import MusicPipeline; tracks = [{'title': f'T{i}', 'genre': 'Rock' if i % 2 == 0 else 'Pop', 'duration': 180 + i % 90, 'bpm': 80 + i % 60} for i in range(1000)]; pipe = MusicPipeline([create_genre_filter('Rock'), create_duration_filter(240), create_bpm_filter(90, 130)]); print(round(timeit.timeit(lambda: pipe.process(tracks), number=200), 4), 'sec')"`
+- Файлы профилирования (`*.prof`, `*.out`) исключены из Git через `.gitignore`.
 
 ### Этап 2. Отладка скрипта варианта `Closure_5` (`bag_dlya_closure_5.py`)
 Проверка выполнена через точки останова (breakpoints) в отладчике VS Code (`F5`, `F10`, `F11`):
