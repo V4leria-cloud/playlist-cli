@@ -1,28 +1,35 @@
-"""Тесты для конвейера MusicPipeline."""
+"""Тесты для класса-конвейера MusicPipeline."""
 
 import sys
-import unittest
 from pathlib import Path
+import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from playlistcli.factories import create_duration_filter, create_genre_filter
 from playlistcli.pipeline import MusicPipeline
 
-class TestMusicPipeline(unittest.TestCase):
-    """Проверка конвейера MusicPipeline."""
+@pytest.fixture
+def pipeline_tracks():
+    return [
+        {"title": "Bohemian Rhapsody", "genre": "Rock", "duration": 354, "bpm": 72},
+        {"title": "Play Date", "genre": "Pop", "duration": 179, "bpm": 123},
+        {"title": "Animal I Have Become", "genre": "Rock", "duration": 231, "bpm": 122},
+        {"title": "Never Too Late", "genre": "Rock", "duration": 209, "bpm": 115},
+        {"title": "Numb", "genre": "Rock", "duration": 185, "bpm": 110},
+        {"title": "Poker Face", "genre": "Pop", "duration": 237, "bpm": 119},
+    ]
 
-    def test_pipeline_len_iter_and_process(self) -> None:
-        tracks = [
-            {"title": "Song A", "genre": "Rock", "duration": 200, "bpm": 120},
-            {"title": "Song B", "genre": "Rock", "duration": 300, "bpm": 120},
-        ]
-        f1 = create_genre_filter("Rock")
-        f2 = create_duration_filter(250)
-        pipe = MusicPipeline([f1, f2])
+def test_pipeline_process_applies_filters_sequentially(pipeline_tracks):
+    pipe = MusicPipeline([create_genre_filter("Rock"), create_duration_filter(235)])
+    result = pipe.process(pipeline_tracks)
+    assert [t["title"] for t in result] == ["Animal I Have Become", "Never Too Late", "Numb"]
 
-        self.assertEqual(len(pipe), 2)
-        self.assertEqual(list(pipe), [f1, f2])
-        res = pipe.process(tracks, verbose=False)
-        self.assertEqual(len(res), 1)
-        self.assertEqual(res[0]["title"], "Song A")
+def test_pipeline_len_returns_filter_count():
+    pipe = MusicPipeline([create_genre_filter("Rock"), create_duration_filter(235)])
+    assert len(pipe) == 2
+
+def test_pipeline_iter_yields_all_filters():
+    filters = [create_genre_filter("Rock"), create_duration_filter(235)]
+    pipe = MusicPipeline(filters)
+    assert list(pipe) == filters

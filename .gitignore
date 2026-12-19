@@ -13,3 +13,6 @@ data/empty.json
 data/broken.json
 *.prof
 *.out
+.pytest_cache/
+.coverage
+htmlcov/

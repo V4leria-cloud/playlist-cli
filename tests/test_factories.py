@@ -1,10 +1,10 @@
-"""Тесты для фабрик фильтров."""
+"""Тесты для фабрик фильтров и конвейера."""
 
 import sys
-import unittest
 from pathlib import Path
+import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from playlistcli.factories import (
     create_bpm_filter,
@@ -13,27 +13,44 @@ from playlistcli.factories import (
     create_pipeline,
 )
 
-class TestFactories(unittest.TestCase):
-    """Проверка работы замыканий-фильтров."""
+@pytest.fixture
+def sample_tracks():
+    return [
+        {"title": "Bohemian Rhapsody", "genre": "Rock", "duration": 354, "bpm": 72},
+        {"title": "Play Date", "genre": "Pop", "duration": 179, "bpm": 123},
+        {"title": "Animal I Have Become", "genre": "Rock", "duration": 231, "bpm": 122},
+        {"title": "Never Too Late", "genre": "Rock", "duration": 209, "bpm": 115},
+        {"title": "Numb", "genre": "Rock", "duration": 185, "bpm": 110},
+        {"title": "Poker Face", "genre": "Pop", "duration": 237, "bpm": 119},
+    ]
 
-    def setUp(self) -> None:
-        self.tracks = [
-            {"title": "Song A", "genre": "Rock", "duration": 200, "bpm": 120},
-            {"title": "Song B", "genre": "Pop", "duration": 150, "bpm": 100},
-            {"title": "Song C", "genre": "Rock", "duration": 300, "bpm": 140},
-        ]
+@pytest.mark.parametrize("genre, expected", [("Rock", 4), ("Pop", 2), ("Jazz", 0)])
+def test_genre_filter_leaves_matching_tracks(sample_tracks, genre, expected):
+    fn = create_genre_filter(genre)
+    assert len(fn(sample_tracks)) == expected
 
-    def test_genre_filter(self) -> None:
-        rock_filter = create_genre_filter("Rock")
-        res = rock_filter(self.tracks)
-        self.assertEqual([t["title"] for t in res], ["Song A", "Song C"])
+@pytest.mark.parametrize("limit, expected", [(179, 1), (231, 4), (400, 6), (100, 0)])
+def test_duration_filter_leaves_short_tracks(sample_tracks, limit, expected):
+    fn = create_duration_filter(limit)
+    assert len(fn(sample_tracks)) == expected
 
-    def test_duration_filter(self) -> None:
-        short_filter = create_duration_filter(200)
-        res = short_filter(self.tracks)
-        self.assertEqual([t["title"] for t in res], ["Song A", "Song B"])
+@pytest.mark.parametrize("low, high, expected", [(72, 115, 3), (119, 123, 3), (150, 200, 0)])
+def test_bpm_filter_leaves_tracks_in_range(sample_tracks, low, high, expected):
+    fn = create_bpm_filter(low, high)
+    assert len(fn(sample_tracks)) == expected
 
-    def test_bpm_and_pipeline(self) -> None:
-        pipe = create_pipeline([create_genre_filter("Rock"), create_bpm_filter(110, 130)])
-        res = pipe(self.tracks)
-        self.assertEqual([t["title"] for t in res], ["Song A"])
+def test_factories_handle_empty_input():
+    assert create_genre_filter("Rock")([]) == []
+    assert create_duration_filter(200)([]) == []
+    assert create_bpm_filter(80, 140)([]) == []
+
+def test_factories_with_different_params_are_independent(sample_tracks):
+    rock_fn = create_genre_filter("Rock")
+    pop_fn = create_genre_filter("Pop")
+    assert len(rock_fn(sample_tracks)) == 4
+    assert len(pop_fn(sample_tracks)) == 2
+
+def test_create_pipeline_applies_filters_in_order(sample_tracks):
+    pipe = create_pipeline([create_genre_filter("Rock"), create_duration_filter(235)])
+    result = pipe(sample_tracks)
+    assert [t["title"] for t in result] == ["Animal I Have Become", "Never Too Late", "Numb"]
