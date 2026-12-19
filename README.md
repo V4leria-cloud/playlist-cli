@@ -1,5 +1,5 @@
 # playlist-cli
-![Tests](https://github.com/V4leria-cloud/playlist-cli)
+![Tests](https://github.com/V4leria-cloud/playlist-cli/actions/workflows/tests.yml/badge.svg)
 
 Консольная утилита (CLI) для фильтрации, анализа и сбора статистики по музыкальным плейлистам на базе модульного пакета `playlistcli`.
 
