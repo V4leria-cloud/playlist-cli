@@ -1,4 +1,5 @@
 # playlist-cli
+![Tests](https://github.com/V4leria-cloud/playlist-cli)
 
 Консольная утилита (CLI) для фильтрации, анализа и сбора статистики по музыкальным плейлистам на базе модульного пакета `playlistcli`.
 
@@ -325,3 +326,44 @@ python3 -c "import timeit, sys; sys.path.insert(0, 'src'); from playlistcli.fact
 # 7. История коммитов и веток Git
 git log --graph --oneline --all
 ```
+## Лабораторная работа №12: Модульное тестирование и покрытие кода
+
+### Тестирование
+
+Набор из **32 модульных и интеграционных тестов** на фреймворке `pytest` размещён в каталоге `tests/`:
+
+- `tests/test_factories.py` — тесты фабрик фильтров (`create_genre_filter`, `create_duration_filter`, `create_bpm_filter`, `create_pipeline`) с использованием `@pytest.fixture` и `@pytest.mark.parametrize` (12 тестов);
+- `tests/test_decorators.py` — тесты декораторов `@log_calls`, `@count_calls`, `@retry` и сохранения метаданных `functools.wraps` (5 тестов);
+- `tests/test_analyzers.py` — тесты класса-анализатора `Playlist` (`__len__`, `__call__`, `__str__`, `history()`) (4 теста);
+- `tests/test_pipeline.py` — тесты класса-конвейера `MusicPipeline` (`process()`, `__len__`, `__iter__`) (3 теста);
+- `tests/test_edge_cases.py` — тесты граничных случаев, проверки исключений через `pytest.raises`, логгера (`setup_logging`) и кодов возврата CLI `0 / 1 / 2 / 3` (8 тестов).
+
+Команда запуска тестов:
+
+```bash
+pytest tests/ -v
+python3 -m pytest tests/ -v
+```
+
+*(На Linux при необходимости используется `python3 -m pytest tests/ -v`.)*
+
+### Покрытие кода
+
+Команды для замера покрытия кода и генерации HTML-отчёта:
+
+```bash
+coverage run --source=src/playlistcli -m pytest tests/ -v
+python3 -m coverage run --source=src/playlistcli -m pytest tests/ -v
+python3 -m coverage report -m
+coverage report -m
+python3 -m coverage html
+coverage html
+```
+
+*(На Linux при необходимости используется `python3 -m coverage ...`.)*
+
+**Результат покрытия:**
+
+- Пройдено тестов: **32 из 32 (`32 passed`)**.
+- Общее покрытие пакета `src/playlistcli/` составляет **99% (131 из 132 строк)**, что превышает обязательный порог в 70% и бонусный порог в 90%.
+- Подробный вывод `coverage report` и анализ единственной непокрытой строки (защитная заглушка `return None` в `@retry`) приведены в файле [REPORT_COVERAGE.md](REPORT_COVERAGE.md).
