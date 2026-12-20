@@ -34,3 +34,9 @@ def create_pipeline(filters: List[TrackFilter]) -> TrackFilter:
             result = filter_func(result)
         return result
     return pipeline
+def create_title_filter(substring: str) -> TrackFilter:
+    """Создаёт фильтр по подстроке в названии трека (без учёта регистра)."""
+    needle = substring.lower()
+    def filter_by_title(tracks: List[Track]) -> List[Track]:
+        return [track for track in tracks if needle in track.get("title", "").lower()]
+    return filter_by_title

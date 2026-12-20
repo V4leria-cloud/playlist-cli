@@ -5,6 +5,7 @@ from .filters import (
     create_duration_filter,
     create_genre_filter,
     create_pipeline,
+    create_title_filter,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "create_duration_filter",
     "create_bpm_filter",
     "create_pipeline",
+    "create_title_filter",
 ]

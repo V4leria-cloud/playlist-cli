@@ -11,6 +11,7 @@ from playlistcli.factories import (
     create_duration_filter,
     create_genre_filter,
     create_pipeline,
+    create_title_filter,
 )
 
 @pytest.fixture
@@ -54,3 +55,16 @@ def test_create_pipeline_applies_filters_in_order(sample_tracks):
     pipe = create_pipeline([create_genre_filter("Rock"), create_duration_filter(235)])
     result = pipe(sample_tracks)
     assert [t["title"] for t in result] == ["Animal I Have Become", "Never Too Late", "Numb"]
+@pytest.mark.parametrize(
+    "substring, expected_titles",
+    [
+        ("rhapsody", ["Bohemian Rhapsody"]),
+        ("late", ["Never Too Late"]),
+        ("unknown", []),
+    ],
+)
+def test_title_filter_finds_tracks_case_insensitive(
+    sample_tracks, substring, expected_titles
+):
+    fn = create_title_filter(substring)
+    assert [t["title"] for t in fn(sample_tracks)] == expected_titles
