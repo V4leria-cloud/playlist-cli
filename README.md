@@ -367,3 +367,16 @@ coverage html
 - Пройдено тестов: **35 из 35 (`35 passed`)**.
 - Общее покрытие пакета `src/playlistcli/` составляет **99% (136 из 137 строк)**, что превышает обязательный порог в 70% и бонусный порог в 90%.
 - Подробный вывод `coverage report` и анализ единственной непокрытой строки (защитная заглушка `return None` в `@retry`) приведены в файле [REPORT_COVERAGE.md](REPORT_COVERAGE.md).
+
+### Запуск бонусных тестов (логгер и CLI)
+
+```bash
+# Тесты логгера (переключение уровней INFO / DEBUG при --verbose)
+python3 -m pytest tests/test_edge_cases.py -v -k "logger"
+
+# Интеграционные тесты CLI (проверка кодов возврата 0, 1, 2, 3)
+python3 -m pytest tests/test_edge_cases.py -v -k "cli"
+
+# Запуск всех бонусных тестов (логгер + CLI) одной командой
+python3 -m pytest tests/test_edge_cases.py -v -k "logger or cli"
+```
