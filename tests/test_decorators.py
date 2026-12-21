@@ -45,8 +45,8 @@ def test_count_calls_tracks_separate_counters():
     load_rock_track()
     load_rock_track()
     load_pop_track()
-    assert load_rock_track.call_count == 2  # type: ignore[attr-defined]
-    assert load_pop_track.call_count == 1  # type: ignore[attr-defined]
+    assert load_rock_track.call_count == 2 
+    assert load_pop_track.call_count == 1  
 
 def test_retry_succeeds_after_temporary_errors():
     """Проверяет успешное восстановление @retry при временных сетевых сбоях.
