@@ -330,13 +330,13 @@ git log --graph --oneline --all
 
 ### Тестирование
 
-Набор из **32 модульных и интеграционных тестов** на фреймворке `pytest` размещён в каталоге `tests/`:
+Набор из **35 модульных и интеграционных тестов** на фреймворке `pytest` размещён в каталоге `tests/`:
 
-- `tests/test_factories.py` — тесты фабрик фильтров (`create_genre_filter`, `create_duration_filter`, `create_bpm_filter`, `create_pipeline`) с использованием `@pytest.fixture` и `@pytest.mark.parametrize` (12 тестов);
+- `tests/test_factories.py` — тесты фабрик фильтров (`create_genre_filter`, `create_duration_filter`, `create_bpm_filter`, `create_pipeline`) с использованием `@pytest.fixture` и `@pytest.mark.parametrize` (16 тестов);
 - `tests/test_decorators.py` — тесты декораторов `@log_calls`, `@count_calls`, `@retry` и сохранения метаданных `functools.wraps` (5 тестов);
 - `tests/test_analyzers.py` — тесты класса-анализатора `Playlist` (`__len__`, `__call__`, `__str__`, `history()`) (4 теста);
 - `tests/test_pipeline.py` — тесты класса-конвейера `MusicPipeline` (`process()`, `__len__`, `__iter__`) (3 теста);
-- `tests/test_edge_cases.py` — тесты граничных случаев, проверки исключений через `pytest.raises`, логгера (`setup_logging`) и кодов возврата CLI `0 / 1 / 2 / 3` (8 тестов).
+- `tests/test_edge_cases.py` — тесты граничных случаев, проверки исключений через `pytest.raises`, логгера (`setup_logging`) и кодов возврата CLI `0 / 1 / 2 / 3` (7 тестов).
 
 Команда запуска тестов:
 
